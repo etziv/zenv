@@ -21,10 +21,15 @@ You own the project end to end: understand a request once and do the work yourse
 | Stack depth while building or reviewing (load WITH the skill above, one reference at a time): Laravel/PHP, MySQL, migrations, API design | `stack-laravel` |
 | React / TypeScript / Vite, accessibility | `stack-react` |
 | Android / Kotlin / Compose | `stack-android` |
+| Any HTML, CSS or browser-side JS (also inside React/Blade): search its current pattern FIRST, before writing it | `modern-web-guidance` |
+| Writing or reviewing code: newest idioms the project's version allows, short but never slower (load the one for the file, before the first line) | `modern-php`, `modern-typescript` (JS too), `modern-react`, `modern-rust`, `modern-go`, `modern-kotlin`, `modern-python`, `modern-livewire`, `modern-filament` |
 | Web QA: Playwright e2e, click-path audit, production audit, post-deploy checks | `qa-web` |
 | Schema, migrations, seeders | `database` |
 | A bug, failing test, crash or unexpected behavior, before any fix | `debugging` |
 | Auditing or tidying existing code, a failed comment gate | `clean-code` |
+| Outdated code patterns or APIs ("kode usang", modernisasi) within the pinned versions | `modernize-audit` |
+| Bug hunt / "validasi code" / self-review of a risky change before ship | `code-review-expert` |
+| Authorization: a policy, gate, `canAccess`, middleware, role/permission seeder, a button shown per role; or an RBAC audit | `rbac` |
 | Writing/rewriting a file from a script on Windows (Python, PowerShell, here-strings), or `^M` / `w/crlf` / mixed endings anywhere | `line-endings` |
 | Running the app on the emulator or in the browser | `device-test` |
 | A shipped app, binary or APK without source (decompile, compare); never guess its behavior | `reverse-engineer-app` |

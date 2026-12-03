@@ -5,7 +5,7 @@ Updated: 2026-11-23
 ## Current state
 - Adopted into the kit 2026-11-09: ARCHITECTURE, BRIEF, MODULES, FLOWS, DECISIONS, DESIGN written from the code; approved by the boss 2026-11-09.
 - Verify (as of 2026-11-23, task 18): build-rust, test-rust, test-native only; tsc/Vitest left with React.
-- Installed build in `C:\zenv` (2026-11-23, task 18 qa incident): native zenv.exe written by a ZenvTest build, `uninstall.exe` is a ZenvTest uninstaller (do not run), ZenvTest keys + Start menu link left, Zenv and its services stopped; data intact. Fix: run the real `installer/Zenv-setup.exe` (or the old `src-tauri/target/release/bundle/nsis/Zenv_1.0.0_x64-setup.exe`), then remove HKCU `...\Uninstall\ZenvTest`, `Software\Zenv\ZenvTest`, `ZenvTest.lnk`.
+- Installed build in `C:\zenv` (as of 2026-11-23): native Zenv 1.0.0 from task 18's installer, at the boss's request after the qa incident; DB hashes and every data folder identical before/after, DB copy in `backups\before-native-2026-11-23`, ZenvTest leftovers removed. All services have autostart off (switched on by hand, as before).
 - Git: GitHub `etziv/zenv` (public since 2026-11-09), release mode merge (D-019); history before 2026-11-09 is not in git.
 
 ## Next steps
