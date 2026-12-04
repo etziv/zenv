@@ -10,6 +10,10 @@ workspace = "../src-tauri"
 name = "zenv"
 path = "src/main.rs"
 
+[[bin]]
+name = "zenvctl"
+path = "src/ctl.rs"
+
 [dependencies]
 zenv-core = { path = "../src-tauri/core" }
 eframe = { version = "0.37", default-features = false, features = ["glow", "accesskit", "default_fonts", "persistence", "clipboard", "links"] }

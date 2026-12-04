@@ -7,6 +7,7 @@ pub mod app_services;
 pub mod cache_manager;
 pub mod code_format;
 pub mod codex;
+pub mod control;
 pub mod config_generator;
 pub mod database_manager;
 pub mod diagnostics;

@@ -124,6 +124,7 @@ pub struct ServiceManager {
     expected_stops: Mutex<HashSet<String>>,
     /// Unexpected exits already written to the event log.
     reported_failures: Mutex<HashSet<String>>,
+    stop_requests: Mutex<HashSet<String>>,
     /// Serializes lifecycle operations per service (start/stop/reload races).
     op_locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     /// Web servers running behind another one that holds their port: guest
@@ -171,6 +172,7 @@ impl ServiceManager {
             active_https: Mutex::default(),
             expected_stops: Mutex::default(),
             reported_failures: Mutex::default(),
+            stop_requests: Mutex::default(),
             op_locks: Mutex::default(),
             hosted: Mutex::default(),
         }
@@ -544,6 +546,10 @@ impl ServiceManager {
         locks.entry(id.to_string()).or_default().clone()
     }
 
+    pub fn is_busy(&self, id: &str) -> bool {
+        matches!(self.op_lock(id).try_lock(), Err(std::sync::TryLockError::WouldBlock))
+    }
+
     pub fn start(&self, id: &str) -> AppResult<ServiceStatus> {
         let lock = self.op_lock(id);
         let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
@@ -603,6 +609,11 @@ impl ServiceManager {
             if TcpStream::connect_timeout(&target, Duration::from_millis(300)).is_ok() {
                 return Ok(());
             }
+            if self.stop_requests.lock().unwrap_or_else(|p| p.into_inner()).contains(id) {
+                self.mark_expected_stop(id);
+                let _ = self.processes.stop(id, None, Duration::ZERO);
+                return Err(AppError::Conflict(format!("{} was stopped while it was starting", service.name)));
+            }
             if Instant::now() >= deadline {
                 self.mark_expected_stop(id);
                 let _ = self.processes.stop(id, None, Duration::ZERO);
@@ -625,7 +636,9 @@ impl ServiceManager {
 
     pub fn stop(&self, id: &str) -> AppResult<ServiceStatus> {
         let lock = self.op_lock(id);
+        self.stop_requests.lock().unwrap_or_else(|p| p.into_inner()).insert(id.to_string());
         let _guard = lock.lock().unwrap_or_else(|p| p.into_inner());
+        self.stop_requests.lock().unwrap_or_else(|p| p.into_inner()).remove(id);
         self.get(id)?;
         let control = self.load(id).ok().and_then(|(s, install, adapter)| {
             let ctx = self.context(&s).ok()?;
@@ -1039,6 +1052,24 @@ mod tests {
         )
         .unwrap();
         (dir, ServiceManager::new(db, paths.clone(), Arc::new(Tls::new(&paths))), install)
+    }
+
+    #[test]
+    fn busy_only_while_an_operation_holds_the_service_not_after_one_panicked() {
+        let (_dir, sm, _) = setup();
+        assert!(!sm.is_busy("svc"));
+        let lock = sm.op_lock("svc");
+        let held = lock.lock().unwrap();
+        assert!(sm.is_busy("svc"));
+        drop(held);
+        let poisoned = lock.clone();
+        let _ = std::thread::spawn(move || {
+            let _guard = poisoned.lock().unwrap();
+            panic!("a start panicked");
+        })
+        .join();
+        assert!(lock.is_poisoned());
+        assert!(!sm.is_busy("svc"));
     }
 
     fn input(name: &str, install: &Installation, addr: &str, port: u16) -> ServiceInput {

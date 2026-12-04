@@ -249,6 +249,75 @@ pub fn single_instance(name: &str) -> AppResult<Option<InstanceEvent>> {
     }
 }
 
+const PIPE_MAX_REQUEST: u64 = 64 * 1024;
+const PIPE_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
+
+fn create_pipe(name: &[u16], owner_only: &[u16], first: bool) -> AppResult<std::fs::File> {
+    use std::os::windows::io::FromRawHandle;
+    use windows_sys::Win32::Foundation::{LocalFree, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
+    use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
+    use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
+    use windows_sys::Win32::System::Pipes::{
+        CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+    };
+    let open = PIPE_ACCESS_DUPLEX | if first { FILE_FLAG_FIRST_PIPE_INSTANCE } else { 0 };
+    let mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
+    let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+    if unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(owner_only.as_ptr(), SDDL_REVISION_1, &mut sd, std::ptr::null_mut()) } == 0 {
+        return Err(last_error("ConvertStringSecurityDescriptorToSecurityDescriptorW"));
+    }
+    let sa = SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: sd, bInheritHandle: 0 };
+    let handle = unsafe { CreateNamedPipeW(name.as_ptr(), open, mode, PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, &sa) };
+    unsafe { LocalFree(sd) };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(last_error("CreateNamedPipeW"));
+    }
+    Ok(unsafe { std::fs::File::from_raw_handle(handle) })
+}
+
+fn answer_pipe(mut pipe: std::fs::File, handler: &(dyn Fn(&str) -> String + Send + Sync)) {
+    use std::io::{BufRead, Read, Write};
+    let mut line = String::new();
+    let read = std::io::BufReader::new((&pipe).take(PIPE_MAX_REQUEST)).read_line(&mut line);
+    if read.is_err() || !line.ends_with('\n') {
+        return;
+    }
+    let reply = handler(line.trim_end());
+    let _ = pipe.write_all(reply.as_bytes()).and_then(|()| pipe.sync_all());
+}
+
+pub fn serve_pipe(name: &str, handler: impl Fn(&str) -> String + Send + Sync + 'static) -> AppResult<()> {
+    use windows_sys::Win32::Foundation::ERROR_PIPE_CONNECTED;
+    use windows_sys::Win32::System::Pipes::ConnectNamedPipe;
+    let name_w = wide(name);
+    let owner_only = wide(&format!("D:P(A;;GA;;;{})S:(ML;;NWNRNX;;;ME)", current_user_sid()?));
+    let mut next = create_pipe(&name_w, &owner_only, true)?;
+    let handler: std::sync::Arc<dyn Fn(&str) -> String + Send + Sync> = std::sync::Arc::new(handler);
+    std::thread::Builder::new()
+        .name("control-pipe".into())
+        .spawn(move || loop {
+            let connected = unsafe { ConnectNamedPipe(next.as_raw_handle(), std::ptr::null_mut()) } != 0
+                || unsafe { GetLastError() } == ERROR_PIPE_CONNECTED;
+            let fresh = loop {
+                match create_pipe(&name_w, &owner_only, false) {
+                    Ok(fresh) => break fresh,
+                    Err(e) => {
+                        tracing::warn!(error = %e, "control pipe: retrying");
+                        std::thread::sleep(PIPE_RETRY);
+                    }
+                }
+            };
+            let pipe = std::mem::replace(&mut next, fresh);
+            if connected {
+                let handler = handler.clone();
+                let _ = std::thread::Builder::new().name("control-client".into()).spawn(move || answer_pipe(pipe, &*handler));
+            }
+        })
+        .map_err(|e| AppError::Platform(format!("control pipe thread: {e}")))?;
+    Ok(())
+}
+
 pub fn work_area(x: i32, y: i32) -> Option<[i32; 4]> {
     use windows_sys::Win32::Foundation::POINT;
     use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
@@ -612,12 +681,32 @@ pub fn restrict_to_current_user(dir: &std::path::Path) -> AppResult<()> {
 
 /// The current user's SID, e.g. `S-1-5-21-…-1001`.
 pub fn current_user_sid() -> AppResult<String> {
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    process_user_sid(unsafe { GetCurrentProcess() })
+}
+
+pub fn pipe_server_user_sid(pipe: &std::fs::File) -> AppResult<String> {
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    let mut pid = 0u32;
+    if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut pid) } == 0 {
+        return Err(last_error("GetNamedPipeServerProcessId"));
+    }
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return Err(last_error("OpenProcess"));
+    }
+    let sid = process_user_sid(process);
+    unsafe { CloseHandle(process) };
+    sid
+}
+
+fn process_user_sid(process: HANDLE) -> AppResult<String> {
     use windows_sys::Win32::Security::{GetTokenInformation, TokenUser, TOKEN_QUERY, TOKEN_USER};
-    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    use windows_sys::Win32::System::Threading::OpenProcessToken;
     let mut token: HANDLE = std::ptr::null_mut();
     // SAFETY: the token handle is closed below; the buffer is sized by the first call.
     unsafe {
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+        if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
             return Err(last_error("OpenProcessToken"));
         }
         let mut len = 0u32;
@@ -800,6 +889,38 @@ pub fn exe_icon_rgba(path: &std::path::Path, size: u32) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_control_pipe_admits_only_this_user_at_medium_integrity() {
+        use windows_sys::Win32::Foundation::LocalFree;
+        use windows_sys::Win32::Security::Authorization::{
+            ConvertSecurityDescriptorToStringSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
+        };
+        use windows_sys::Win32::Security::{DACL_SECURITY_INFORMATION, LABEL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR};
+        let name = format!(r"\\.\pipe\zenv-test-acl-{}", std::process::id());
+        serve_pipe(&name, |_| String::new()).unwrap();
+        let pipe = std::fs::OpenOptions::new().read(true).write(true).open(&name).unwrap();
+        let info = DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION;
+        let mut sd: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+        let (no_owner, no_group) = (std::ptr::null_mut(), std::ptr::null_mut());
+        let (no_dacl, no_sacl) = (std::ptr::null_mut(), std::ptr::null_mut());
+        let got = unsafe { GetSecurityInfo(pipe.as_raw_handle(), SE_KERNEL_OBJECT, info, no_owner, no_group, no_dacl, no_sacl, &mut sd) };
+        assert_eq!(got, 0, "GetSecurityInfo");
+        let mut text: *mut u16 = std::ptr::null_mut();
+        let ok = unsafe { ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, SDDL_REVISION_1, info, &mut text, std::ptr::null_mut()) };
+        assert_ne!(ok, 0, "ConvertSecurityDescriptorToStringSecurityDescriptorW");
+        let sddl = unsafe {
+            let len = (0..).take_while(|&i| *text.add(i) != 0).count();
+            let s = String::from_utf16_lossy(std::slice::from_raw_parts(text, len));
+            LocalFree(text.cast());
+            LocalFree(sd);
+            s
+        };
+        let me = current_user_sid().unwrap();
+        assert!(sddl.contains(&format!(";;;{me})")), "{sddl}");
+        assert_eq!(sddl.matches("(A;").count(), 1, "only this user is allowed: {sddl}");
+        assert!(sddl.contains("ML;;NWNRNX;;;ME"), "medium label, no read/write up: {sddl}");
+    }
 
     #[test]
     fn listener_table_contains_our_own_socket() {

@@ -85,6 +85,7 @@ History:
 - 2026-11-23 task 18: the React path was removed; these steps are the native UI's only.
 - 2026-11-23 task 16: native terminal panel and widget (M20 step 8b)
 - 2026-11-23 task 17: the chat tab comes first when Claude Code is installed
+- 2026-12-04 task 19: `studio_context` names zenvctl.exe for starting a stopped database (F-009)
 
 ## F-005 Load a saved Claude Code session
 Trigger: History in the chat header.
@@ -110,3 +111,14 @@ History:
 - 2026-11-19 task 13: native panel `pages/apps/tailnet.rs` repeats the tagged-host/HTTPS check before it offers the Service name
 - 2026-11-09 task 3: names followed in the background, not only when the tailnet panel is open
 - 2026-11-23 task 18: the React panel was removed; native panel only
+
+## F-009 An agent starts a stopped database with zenvctl
+Ask: agent nyalakan mysql, mysql mati agent bisa start, zenvctl
+Trigger: a coding agent (Claude Code in Studio, or any shell) runs `zenvctl.exe list | status <service> | start <service>` (installed next to zenv.exe).
+1. `zenvctl` (`src-native/src/ctl.rs`) parses the line (`control::Request::parse`; anything else, `stop` included, prints the usage, exit 2), resolves the Zenv home like `zenv` (`paths::resolve_home`) and calls the pipe `os::control_pipe` (`control::call`).
+2. No pipe: `status`/`list` print "Zenv is not running" (exit 3); `start` opens zenv.exe detached (`spawn_detached`, no inherited stdio) and retries for 30 s.
+3. Zenv answers on its pipe (`platform::serve_pipe`, started in `main.rs` after the core; this user and this machine only, one thread per client, 64 KB request cap) with `control::handle`: `control::pick` finds the service by id, then name, then port, then kind; several matches -> error listing them with ports.
+4. `start`: a service another start/stop holds (`ServiceManager.is_busy`) is waited for (`control::wait_until_settled`, 200 s; `status` shows it "busy"); a running one says so; one sharing its port with a running service is refused unless Zenv runs it behind that one (web servers with sites); otherwise `Core.start_service` (F-001), so the window shows the same state. Reply `ok`/`error` + text (`control::encode_reply`), exit 0/1.
+Rules: the pipe admits only this user at medium integrity (SDDL in `serve_pipe`); zenvctl connects at identification level and refuses a server run by another user (`control::served_by_this_user`). A stop ends a start still waiting for its port (`stop_requests`). Databases get `database_manager::READY_TIMEOUT` (180 s) to accept connections before Zenv kills them (15 s cut InnoDB crash recovery off after a cold boot, 2026-12-04). Studio tells Claude Code the command (`studio_context`).
+History:
+- 2026-12-04 task 19: added (boss 2026-12-03: "buatkan control untuk agent ketika mysql mati ... bisa menyalakan di zenv bukan secara manual")

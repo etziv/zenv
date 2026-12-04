@@ -164,6 +164,10 @@ impl ServiceAdapter for MysqlAdapter {
         Duration::from_secs(30)
     }
 
+    fn ready_timeout(&self) -> Duration {
+        super::READY_TIMEOUT
+    }
+
     fn request_reload(&self, _ctl: &Control<'_>) -> AppResult<()> {
         Err(AppError::Unsupported("MySQL applies configuration changes on restart".into()))
     }

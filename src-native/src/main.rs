@@ -1,15 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui;
 use zenv_core::app_core::{self, Core};
+use zenv_core::control;
 use zenv_core::paths::{self, AppPaths};
 use zenv_core::platform;
 use zenv_native::app::ZenvApp;
-
-const IDENTIFIER: &str = "dev.zenv.desktop";
+use zenv_native::os::{self, IDENTIFIER};
 
 fn main() {
     if let Some(code) = zenv_core::domain_manager::hosts::run_helper_from_args() {
@@ -27,7 +26,7 @@ fn run() -> Result<(), String> {
         let id: Vec<u16> = IDENTIFIER.encode_utf16().chain([0]).collect();
         unsafe { windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
     }
-    let app_local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join(IDENTIFIER);
+    let app_local = os::app_local();
     let paths = AppPaths::new(paths::resolve_home(&app_local));
     paths.ensure().map_err(|e| e.to_string())?;
     let _log = app_core::init_logging(&paths);
@@ -36,7 +35,7 @@ fn run() -> Result<(), String> {
         tracing::error!(%info, "native UI panicked");
         default_hook(info);
     }));
-    let instance = match platform::single_instance(&zenv_native::os::instance_name(&paths.root)) {
+    let instance = match platform::single_instance(&os::instance_name(&paths.root)) {
         Ok(Some(instance)) => Some(instance),
         Ok(None) => return Ok(()),
         Err(e) => {
@@ -47,11 +46,16 @@ fn run() -> Result<(), String> {
     if let Err(e) = paths::adopt_legacy_database(&app_local, &paths) {
         tracing::warn!(error = %e, "could not copy earlier metadata into the Zenv home");
     }
+    let pipe = os::control_pipe(&paths.root);
     let core = Arc::new(Core::initialize(paths).map_err(|e| {
         tracing::error!(error = ?e, "core failed to start");
         e.to_string()
     })?);
     core.spawn_background();
+    let control_core = core.clone();
+    if let Err(e) = platform::serve_pipe(&pipe, move |line| control::encode_reply(&control::handle(&control_core, line))) {
+        tracing::warn!(error = %e, "zenvctl cannot reach this Zenv");
+    }
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

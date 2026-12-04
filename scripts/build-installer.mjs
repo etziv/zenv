@@ -31,19 +31,21 @@ const version = manifest.match(/^version\s*=\s*"([^"]+)"/m)[1];
 
 run(process.execPath, [
   "scripts/with-toolchain.mjs",
-  "cargo", "build", "--release", "-j", process.env.ZENV_JOBS ?? "2", "--manifest-path", "src-tauri/Cargo.toml", "-p", "zenv-native", "--bin", "zenv",
+  "cargo", "build", "--release", "-j", process.env.ZENV_JOBS ?? "2", "--manifest-path", "src-tauri/Cargo.toml", "-p", "zenv-native", "--bin", "zenv", "--bin", "zenvctl",
 ]);
 
 const binary = path.join(root, "src-tauri", "target", "release", "zenv.exe");
+const ctlBinary = path.join(root, "src-tauri", "target", "release", "zenvctl.exe");
 const outDir = path.join(root, "installer");
 mkdirSync(outDir, { recursive: true });
 const outFile = path.join(outDir, "Zenv-setup.exe");
-const sizeKb = Math.ceil(statSync(binary).size / 1024);
+const sizeKb = Math.ceil((statSync(binary).size + statSync(ctlBinary).size) / 1024);
 
 run(findMakensis(), [
   "/V2",
   `/DVERSION=${version}`,
   `/DBINARY=${binary}`,
+  `/DCTL_BINARY=${ctlBinary}`,
   `/DOUTFILE=${outFile}`,
   `/DICON=${path.join(root, "src-tauri", "icons", "icon.ico")}`,
   `/DSIZE_KB=${sizeKb}`,

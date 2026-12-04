@@ -162,6 +162,7 @@ Section Install
   SetOutPath "$INSTDIR"
   ClearErrors
   File "/oname=zenv.exe" "${BINARY}"
+  File "/oname=zenvctl.exe" "${CTL_BINARY}"
   ${If} ${Errors}
     MessageBox MB_ICONSTOP|MB_OK "Setup could not replace $INSTDIR\zenv.exe. Close ${PRODUCTNAME} and run Setup again." /SD IDOK
     SetErrorLevel 2
@@ -208,6 +209,7 @@ Section Uninstall
   Call un.ZenvCloseRunning
 
   Delete "$INSTDIR\zenv.exe"
+  Delete "$INSTDIR\zenvctl.exe"
   Delete "$INSTDIR\WebView2Loader.dll"
   Delete "$INSTDIR\${HOME_MARKER}"
   Delete "$INSTDIR\uninstall.exe"
