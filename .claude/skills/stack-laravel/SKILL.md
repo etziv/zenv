@@ -40,7 +40,10 @@ description: "Laravel / PHP depth for building and reviewing: Laravel patterns, 
 - `laravel-security`: the core rules hold (fillable/guarded, no raw SQL with input, no `{!! !!}` on user data,
   session regenerate, policies on every action), but `wasRecentlyLockedOut()` does not exist, `trusted_proxies` is
   configured in `bootstrap/app.php`, `X-XSS-Protection` is obsolete, a strict CSP breaks the Vite dev server, never
-  log emails or other PII, never `artisan serve` in production.
+  log emails or other PII, never `artisan serve` in production; its `app/Http/Middleware/VerifyCsrfToken` section is
+  pre-11: CSRF exceptions go in `bootstrap/app.php` (`validateCsrfTokens(except: [...])`), and Laravel 13 renames the
+  middleware `PreventRequestForgery` (modern-php). Its role-name examples (`role:admin` middleware, `$user->role`
+  checks) are superseded by `rbac`: access by permission (`can:` middleware, policies), roles only in the matrix.
 - `laravel-tdd`: never point RefreshDatabase at the dev database (use the test database `phpunit.xml` forces);
   sqlite `:memory:` hides MySQL behaviour; ignore `--min=80` and per-layer coverage targets.
 - `laravel-verification`: `config:cache` / `route:cache` on a dev machine can make tests ignore `.env.testing`: do not

@@ -124,11 +124,11 @@ function repoTaskFiles(r, rs) {
   return { files, conflicts };
 }
 // The home repo must never track a code repo (git would add it as an embedded repo): each repo path is ignored here.
-function ensureRepoIgnores(cfg) {
+function ensureRepoIgnores(cfg, nested = []) {
   // repos older than this ignore line: decompiled third-party evidence (reverse-engineer-app) must never be committed
   const evidence = fs.existsSync(path.join(root, ".craft-anything")) && !git(["check-ignore", "-q", ".craft-anything/"]).ok;
   if (evidence) { ensureGitignore([".craft-anything/"]); console.log("home .gitignore: added .craft-anything/"); }
-  const missing = cfg.repos.filter((r) => !git(["check-ignore", "-q", r.path + "/"]).ok).map((r) => r.path + "/");
+  const missing = [...new Set([...cfg.repos.map((r) => r.path), ...nested])].filter((p) => !git(["check-ignore", "-q", p + "/"]).ok).map((p) => p + "/");
   if (!missing.length) return evidence;
   const f = path.join(root, ".gitignore"), have = fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
   fs.appendFileSync(f, (have && !have.endsWith("\n") ? "\n" : "") + "# code repos of this product (separate git repos)\n" + missing.join("\n") + "\n");
@@ -297,7 +297,11 @@ function ensureRepo() {
       die("git does not know who makes the commits on this machine. The boss runs once:\n  git config --global user.name \"<nama>\"\n  git config --global user.email \"<email GitHub>\"\nthen asks again.");
     }
     ensureGitignore();
-    ensureRepoIgnores(cfg);
+    // a code repo not yet listed in repos would otherwise be committed by `add -A` as an embedded gitlink
+    const nested = git(["ls-files", "--others", "--exclude-standard"]).out.split("\n")
+      .filter((f) => f.endsWith("/") && fs.existsSync(path.join(root, f, ".git"))).map((f) => f.replace(/\/+$/, ""))
+      .filter((p) => !cfg.repos.some((r) => r.path === p));
+    if (ensureRepoIgnores(cfg, nested) && nested.length) console.log("nested git repos ignored: list them as repos in .brain/project.json");
     // graphify hooks BEFORE the first commit: hook install edits .gitattributes, which must be in the commit
     if (run("graphify", ["--help"]).ok) {
       if (!fs.existsSync(path.join(root, ".brain", "graphify-out", "graph.json"))) run("graphify", ["update", "."]);

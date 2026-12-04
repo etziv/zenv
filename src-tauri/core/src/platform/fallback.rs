@@ -123,3 +123,7 @@ pub fn make_private(_dir: &std::path::Path) -> AppResult<super::FolderAccess> {
 pub fn exe_icon_rgba(_path: &std::path::Path, _size: u32) -> Option<Vec<u8>> {
     None
 }
+
+pub fn serve_pipe(_name: &str, _handler: impl Fn(&str) -> String + Send + Sync + 'static) -> AppResult<()> {
+    unsupported()
+}

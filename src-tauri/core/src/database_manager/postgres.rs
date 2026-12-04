@@ -142,6 +142,10 @@ impl ServiceAdapter for PostgresAdapter {
         Duration::from_secs(30)
     }
 
+    fn ready_timeout(&self) -> Duration {
+        super::READY_TIMEOUT
+    }
+
     fn request_reload(&self, ctl: &Control<'_>) -> AppResult<()> {
         let dir = data_dir(ctl.ctx)?;
         let args: Vec<OsString> = vec!["reload".into(), "-D".into(), dir.into()];

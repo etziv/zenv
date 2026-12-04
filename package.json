@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test:rust": "node scripts/with-toolchain.mjs cargo test --manifest-path src-tauri/Cargo.toml -p zenv-core",
-    "test:e2e": "node scripts/with-toolchain.mjs cargo test --manifest-path src-tauri/Cargo.toml -p zenv-core --test apache_e2e --test sites_e2e --test php_e2e --test nginx_e2e --test db_e2e --test coexist_e2e --test languages_e2e --test https_e2e --test webservers_e2e --test frankenphp_e2e --test tailnet_e2e --test shared_port_e2e --test databases_install_e2e --test ai_router_e2e --test docker_apps_e2e -- --ignored --nocapture",
+    "test:e2e": "node scripts/with-toolchain.mjs cargo test --manifest-path src-tauri/Cargo.toml -p zenv-core --test apache_e2e --test sites_e2e --test php_e2e --test nginx_e2e --test db_e2e --test coexist_e2e --test languages_e2e --test https_e2e --test webservers_e2e --test frankenphp_e2e --test tailnet_e2e --test shared_port_e2e --test databases_install_e2e --test ai_router_e2e --test docker_apps_e2e --test control_e2e --test control_qa_e2e -- --ignored --nocapture",
     "installer": "node scripts/build-installer.mjs"
   }
 }

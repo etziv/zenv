@@ -34,7 +34,17 @@
       "mcp__playwright__browser_tabs",
       "mcp__playwright__browser_take_screenshot",
       "mcp__playwright__browser_type",
-      "mcp__playwright__browser_wait_for"
+      "mcp__playwright__browser_wait_for",
+      "Bash(npx -y modern-web-guidance@1.0.3 search *)",
+      "Bash(npx -y modern-web-guidance@1.0.3 retrieve *)",
+      "Bash(npx -y modern-web-guidance@1.0.3 list)"
+    ],
+    "deny": [
+      "Bash(npx -y modern-web-guidance@1.0.3 install*)",
+      "Bash(npx -y modern-web-guidance@1.0.3 update*)",
+      "Bash(npx -y modern-web-guidance@1.0.3 uninstall*)",
+      "Bash(npx -y modern-web-guidance@latest *)",
+      "Bash(npx modern-web-guidance@latest *)"
     ]
   },
   "hooks": {
@@ -164,5 +174,8 @@
         ]
       }
     ]
+  },
+  "env": {
+    "DISABLE_TELEMETRY": "1"
   }
 }

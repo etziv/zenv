@@ -10,6 +10,9 @@ pub mod mysql;
 pub mod postgres;
 
 use std::path::Path;
+use std::time::Duration;
+
+pub const READY_TIMEOUT: Duration = Duration::from_secs(180);
 
 /// True when `dir` does not exist or has no entries.
 pub fn missing_or_empty(dir: &Path) -> Option<bool> {
@@ -29,6 +32,15 @@ pub fn version_at_least(version: &str, min: (u32, u32, u32)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn databases_get_time_to_recover_before_zenv_gives_up() {
+        use crate::runtime_catalog::ComponentId;
+        for c in [ComponentId::Mysql, ComponentId::Postgresql] {
+            let adapter = crate::web_server::adapter_for(c).unwrap();
+            assert_eq!(adapter.ready_timeout(), READY_TIMEOUT, "{c:?}");
+        }
+    }
 
     #[test]
     fn version_comparison() {

@@ -5,13 +5,14 @@ Updated: 2026-11-23
 ## Current state
 - Adopted into the kit 2026-11-09: ARCHITECTURE, BRIEF, MODULES, FLOWS, DECISIONS, DESIGN written from the code; approved by the boss 2026-11-09.
 - Verify (as of 2026-11-23, task 18): build-rust, test-rust, test-native only; tsc/Vitest left with React.
-- Installed build in `C:\zenv` (2026-11-23, task 18 qa incident): native zenv.exe written by a ZenvTest build, `uninstall.exe` is a ZenvTest uninstaller (do not run), ZenvTest keys + Start menu link left, Zenv and its services stopped; data intact. Fix: run the real `installer/Zenv-setup.exe` (or the old `src-tauri/target/release/bundle/nsis/Zenv_1.0.0_x64-setup.exe`), then remove HKCU `...\Uninstall\ZenvTest`, `Software\Zenv\ZenvTest`, `ZenvTest.lnk`.
+- Installed build in `C:\zenv` (as of 2026-11-23): native Zenv 1.0.0 from task 18's installer, at the boss's request after the qa incident; DB hashes and every data folder identical before/after, DB copy in `backups\before-native-2026-11-23`, ZenvTest leftovers removed. All services have autostart off (switched on by hand, as before).
 - Git: GitHub `etziv/zenv` (public since 2026-11-09), release mode merge (D-019); history before 2026-11-09 is not in git.
 
 ## Next steps
 - Vaultwarden on the tailnet: live 2026-11-09 (`svc:vaultwarden`, this PC `tag:server`; reached from another device). From this PC use
   `vaultwarden.localhost` (tagged, not `autogroup:member`). DOMAIN follows the tailnet name via `D:\Hanif\vaultwarden\sync-domain.ps1` and the
   scheduled task "Vaultwarden tailnet domain" (logon + 15 min, proven 2026-11-09). `SIGNUPS_ALLOWED` false.
+- Task 19 (2026-12-04): `zenvctl.exe` (F-009) and databases getting 180 s to come up are in git; `C:\zenv` still runs the 2026-11-23 build until `npm run installer` is rebuilt and installed (boss asked first). Boss agents outside Studio need the zenvctl line in their own instructions.
 - Native UI (M20): steps 1-8 in tasks 13-17; step 9 (task 18, 2026-11-23): bin `zenv`, own NSIS installer `installer/zenv.nsi`, Tauri shell and React deleted. Left: install it over C:\zenv.
 - Native chat (task 17): not yet run in the real window: MCP toggle, palette terminal screens; a "/" chip that ignored clicks once (not reproduced).
 

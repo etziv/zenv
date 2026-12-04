@@ -30,7 +30,8 @@ description: "Android / Kotlin depth for native apps: coroutines and Flow (struc
   events on a SharedFlow can be dropped (prefer state, or a Channel); a test of `viewModelScope` code needs
   `Dispatchers.setMain(StandardTestDispatcher())`; wrapping `flow { collect { emit(it) } }` adds nothing.
 - `compose-multiplatform-patterns`: `rememberSystemUiController` (Accompanist) is deprecated: use `enableEdgeToEdge()`;
-  strong skipping is the default, so `@Immutable` and lambda `remember {}` matter less; modifier order matters per
+  strong skipping is the default, so `@Immutable` and lambda `remember {}` matter less (a class whose properties are
+  all stable is already stable: no `@Stable`/`@Immutable`, despite its L212); modifier order matters per
   case, not by one rule; it assumes Koin (use the project's DI).
 - `android-clean-architecture`: never use Ktor `LogLevel.HEADERS` (logs the Authorization token); keep one result type
   (`Result` or the project's own), not both.

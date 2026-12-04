@@ -339,6 +339,12 @@ impl Core {
         if !running.is_empty() {
             lines.push(format!("- Running databases and caches: {}.", running.join(", ")));
         }
+        if let Some(ctl) = std::env::current_exe().ok().map(|exe| exe.with_file_name("zenvctl.exe")).filter(|p| p.is_file()) {
+            lines.push(format!(
+                "- When a database or cache the app needs is down (connection refused), start it through Zenv: `\"{}\" start <kind, port or name>` (e.g. `start mysql` or `start 3306`); `list` shows every service and its state. A database can take up to 3 minutes to start: give the command a timeout of at least 200 seconds. Never start mysqld, postgres or redis-server yourself.",
+                ctl.display()
+            ));
+        }
         let logs: Vec<String> = self
             .sites
             .log_sources(site_id)?
